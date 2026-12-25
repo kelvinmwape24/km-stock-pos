@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/entities/cart_item.dart';
 import '../../domain/entities/product.dart';
 import 'product_provider.dart';
+import 'sales_provider.dart';
 import '../../data/datasources/sale_local_datasource.dart';
 
 final saleDatasourceProvider = Provider((ref) => SaleLocalDatasource());
@@ -15,13 +16,12 @@ class CartNotifier extends Notifier<List<CartItem>> {
   void add(Product p) {
     final index = state.indexWhere((i) => i.product.id == p.id);
     if (index >= 0) {
-      // Already in cart, +1 if stock allows
       if (state[index].quantity >= p.quantity) return;
       final updated = [...state];
       updated[index] = updated[index].copyWith(quantity: updated[index].quantity + 1);
       state = updated;
     } else {
-      if (p.quantity <= 0) return; // Out of stock
+      if (p.quantity <= 0) return;
       state = [...state, CartItem(product: p, quantity: 1)];
     }
   }
@@ -51,8 +51,10 @@ class CartNotifier extends Notifier<List<CartItem>> {
     if (state.isEmpty) return;
     final ds = ref.read(saleDatasourceProvider);
     await ds.checkout(state, method);
-    // Refresh product list so stock updates on screen
+    // Refresh ALL stats - this was the bug
     ref.invalidate(productListProvider);
+    ref.invalidate(salesListProvider);
+    ref.invalidate(todayStatsProvider);
     clear();
   }
 }

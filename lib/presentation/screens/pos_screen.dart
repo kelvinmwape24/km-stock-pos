@@ -18,7 +18,6 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     final products = ref.watch(productListProvider);
     final cart = ref.watch(cartProvider);
     final cartTotal = ref.read(cartProvider.notifier).total;
-
     final filtered = products.where((p) =>
       p.name.toLowerCase().contains(_search.toLowerCase())).toList();
 
@@ -42,7 +41,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               : GridView.builder(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2, childAspectRatio: 1.4,
+                    crossAxisCount: 2, childAspectRatio: 1.5,
                     crossAxisSpacing: 8, mainAxisSpacing: 8),
                   itemCount: filtered.length,
                   itemBuilder: (_, i) {
@@ -73,63 +72,77 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   },
                 ),
           ),
-          // Cart section
-          if (cart.isNotEmpty) ...[
-            const Divider(),
-            SizedBox(
-              height: 120,
-              child: ListView.builder(
-                itemCount: cart.length,
-                itemBuilder: (_, i) {
-                  final item = cart[i];
-                  return ListTile(
-                    dense: true,
-                    title: Text('${item.product.name} x${item.quantity}'),
-                    subtitle: Text('K${item.total}'),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(icon: const Icon(Icons.remove), onPressed: () =>
-                          ref.read(cartProvider.notifier).changeQty(item.product.id!, -1)),
-                        IconButton(icon: const Icon(Icons.add), onPressed: () =>
-                          ref.read(cartProvider.notifier).changeQty(item.product.id!, 1)),
-                        IconButton(icon: const Icon(Icons.delete, color: Colors.red), onPressed: () =>
-                          ref.read(cartProvider.notifier).remove(item.product.id!)),
-                      ],
-                    ),
-                  );
-                },
-              ),
+          // Cart - FIXED: Flexible, not fixed 120 + big row
+          if (cart.isNotEmpty) Container(
+            decoration: BoxDecoration(
+              color: Colors.grey[100],
+              border: const Border(top: BorderSide(color: Colors.grey)),
             ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  DropdownButton<String>(
-                    value: _payment,
-                    items: const [
-                      DropdownMenuItem(value: 'Cash', child: Text('Cash')),
-                      DropdownMenuItem(value: 'Mobile Money', child: Text('Mobile Money')),
-                      DropdownMenuItem(value: 'Card', child: Text('Card')),
-                    ],
-                    onChanged: (v) => setState(() => _payment = v!),
-                  ),
-                  const Spacer(),
-                  Text('Total: K$cartTotal', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(width: 12),
-                  ElevatedButton(
-                    onPressed: () async {
-                      await ref.read(cartProvider.notifier).checkout(_payment);
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Sale completed! Stock updated.')));
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Cart list - max 2 items visible, scrolls if more
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 100),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: cart.length,
+                    itemBuilder: (_, i) {
+                      final item = cart[i];
+                      return ListTile(
+                        dense: true,
+                        visualDensity: VisualDensity.compact,
+                        title: Text('${item.product.name} x${item.quantity}'),
+                        subtitle: Text('K${item.total}'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(icon: const Icon(Icons.remove, size: 20), onPressed: () =>
+                              ref.read(cartProvider.notifier).changeQty(item.product.id!, -1)),
+                            IconButton(icon: const Icon(Icons.add, size: 20), onPressed: () =>
+                              ref.read(cartProvider.notifier).changeQty(item.product.id!, 1)),
+                            IconButton(icon: const Icon(Icons.delete, color: Colors.red, size: 20), onPressed: () =>
+                              ref.read(cartProvider.notifier).remove(item.product.id!)),
+                          ],
+                        ),
+                      );
                     },
-                    child: const Text('CHECKOUT'),
                   ),
-                ],
-              ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                  child: Row(
+                    children: [
+                      DropdownButton<String>(
+                        value: _payment,
+                        items: const [
+                          DropdownMenuItem(value: 'Cash', child: Text('Cash')),
+                          DropdownMenuItem(value: 'Mobile Money', child: Text('Mobile Money')),
+                          DropdownMenuItem(value: 'Card', child: Text('Card')),
+                        ],
+                        onChanged: (v) => setState(() => _payment = v!),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text('Total: K$cartTotal',
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                          overflow: TextOverflow.ellipsis),
+                      ),
+                      ElevatedButton(
+                        onPressed: () async {
+                          await ref.read(cartProvider.notifier).checkout(_payment);
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Sale completed! Stock updated.')));
+                        },
+                        child: const Text('CHECKOUT'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ],
       ),
     );
