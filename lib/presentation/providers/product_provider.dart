@@ -6,32 +6,38 @@ final productDatasourceProvider =
     Provider((ref) => ProductLocalDatasource());
 
 final productListProvider =
-    StateNotifierProvider<ProductNotifier, List<Product>>((ref) {
-  return ProductNotifier(ref.read(productDatasourceProvider));
+    NotifierProvider<ProductNotifier, List<Product>>(() {
+  return ProductNotifier();
 });
 
-class ProductNotifier extends StateNotifier<List<Product>> {
-  final ProductLocalDatasource _ds;
-  ProductNotifier(this._ds) : super([]) {
-    load();
+class ProductNotifier extends Notifier<List<Product>> {
+  ProductLocalDatasource get _ds => ref.read(productDatasourceProvider);
+
+  @override
+  List<Product> build() {
+    // Load async, start empty then fill
+    _load();
+    return [];
   }
 
-  Future<void> load() async {
+  Future<void> _load() async {
     state = await _ds.getAll();
   }
 
+  Future<void> load() async => _load();
+
   Future<void> add(Product p) async {
     await _ds.insert(p);
-    await load();
+    await _load();
   }
 
   Future<void> updateProduct(Product p) async {
     await _ds.update(p);
-    await load();
+    await _load();
   }
 
   Future<void> deleteProduct(int id) async {
     await _ds.delete(id);
-    await load();
+    await _load();
   }
 }
