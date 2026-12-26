@@ -5,6 +5,7 @@ import 'products_screen.dart';
 import 'sales_history_screen.dart';
 import '../providers/product_provider.dart';
 import '../providers/sales_provider.dart';
+import '../../core/services/pdf_service.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -94,6 +95,38 @@ class DashboardHome extends ConsumerWidget {
               ),
             )),
           const SizedBox(height: 20),
+          ElevatedButton.icon(
+            onPressed: () async {
+              final picked = await showDateRangePicker(
+                context: context,
+                firstDate: DateTime(2024),
+                lastDate: DateTime.now(),
+                initialDateRange: DateTimeRange(start: DateTime.now(), end: DateTime.now()),
+              );
+              if (picked == null) return;
+              final data = await ref.read(salesDatasourceProvider).getReportData(picked.start, picked.end);
+              if (!context.mounted) return;
+              showModalBottomSheet(
+                context: context,
+                builder: (_) => Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Report: ${picked.start.toIso8601String().substring(0,10)} to ${picked.end.toIso8601String().substring(0,10)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    Text('Sales: K${(data['total'] as double).toStringAsFixed(2)} | Profit: K${(data['profit'] as double).toStringAsFixed(2)} | ${(data['count'] as double).toInt()} sales'),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(child: ElevatedButton.icon(onPressed: () => PdfService.shareDailyReport(data, picked.start, picked.end), icon: const Icon(Icons.share), label: const Text('Share'))),
+                      const SizedBox(width: 8),
+                      Expanded(child: OutlinedButton.icon(onPressed: () => PdfService.printDailyReport(data, picked.start, picked.end), icon: const Icon(Icons.print), label: const Text('Print'))),
+                    ]),
+                  ]),
+                ),
+              );
+            },
+            icon: const Icon(Icons.bar_chart),
+            label: const Text('Daily Profit Report'),
+          ),
+          const SizedBox(height: 12),
           ElevatedButton.icon(
             onPressed: () {
               // Go to Sell tab - need to find DashboardScreen state

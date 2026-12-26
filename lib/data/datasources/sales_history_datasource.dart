@@ -33,4 +33,43 @@ class SalesHistoryDatasource {
       'todayCount': (row['count'] as num?)?.toDouble() ?? 0,
     };
   }
+
+  Future<Map<String, dynamic>> getReportData(DateTime start, DateTime end) async {
+    final db = await AppDatabase.database;
+    final s = start.toIso8601String().substring(0, 10);
+    final e = end.add(const Duration(days: 1)).toIso8601String().substring(0, 10);
+    final salesRows = await db.query(
+      'sales',
+      where: 'created_at >= ? AND created_at < ?',
+      whereArgs: ['$s', '$e'],
+      orderBy: 'created_at DESC',
+    );
+    double total = 0, profit = 0;
+    final Map<String, double> byPayment = {};
+    for (final r in salesRows) {
+      total += (r['total'] as num).toDouble();
+      profit += (r['profit'] as num).toDouble();
+      final pm = r['payment_method'] as String;
+      byPayment[pm] = (byPayment[pm] ?? 0) + (r['total'] as num).toDouble();
+    }
+    final ids = salesRows.map((r) => r['id'] as int).toList();
+    final Map<String, int> top = {};
+    if (ids.isNotEmpty) {
+      final ph = List.filled(ids.length, '?').join(',');
+      final itemRows = await db.query('sale_items', where: 'sale_id IN ($ph)', whereArgs: ids);
+      for (final it in itemRows) {
+        final name = (it['product_name'] ?? it['productName'] ?? 'Unknown').toString();
+        top[name] = (top[name] ?? 0) + (it['quantity'] as int);
+      }
+    }
+    final topSorted = top.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    return {
+      'sales': salesRows,
+      'total': total,
+      'profit': profit,
+      'count': salesRows.length.toDouble(),
+      'byPayment': byPayment,
+      'top': topSorted.take(5).map((e) => {'name': e.key, 'qty': e.value}).toList(),
+    };
+  }
 }
